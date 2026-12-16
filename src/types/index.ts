@@ -94,6 +94,7 @@ export interface LeaveRequest {
   recommendedBy?: string;
   recommendedAt?: string;
   recommendationRemarks?: string;
+  verificationEligibility?: 'ELIGIBLE' | 'NOT_ELIGIBLE';
   sanctionedBy?: string;
   sanctionedAt?: string;
   sanctionOrderNo?: string;

@@ -15,7 +15,7 @@ import {
   INITIAL_EMPLOYEES,
   INITIAL_LEAVE_REQUESTS,
   INITIAL_SMS_NOTIFICATIONS,
-  ASSAM_HOLIDAYS_2026,
+  ASSAM_HOLIDAYS_2027,
 } from './data/mockData';
 import { playSmsChime, createSmsPayload } from './utils/smsService';
 import { Header } from './components/Header';
@@ -127,18 +127,30 @@ export default function App() {
     };
   });
 
-  // Clean up legacy v2 localStorage keys containing mock requests / SMS pushes
+  // Clean up legacy v2 localStorage keys and unified admin auth key
   useEffect(() => {
     try {
       localStorage.removeItem('cdc_nazira_requests_v2');
       localStorage.removeItem('cdc_nazira_sms_v2');
+      localStorage.removeItem('cdc_nazira_admin_auth');
     } catch {
       // ignore
     }
   }, []);
 
+  // Separate Authentication State for Sanctioning Authority ('authority') vs Verifier ('verifier')
+  const [authSession, setAuthSession] = useState<'authority' | 'verifier' | null>(() => {
+    const saved = localStorage.getItem('cdc_nazira_auth_session');
+    return saved === 'authority' || saved === 'verifier' ? saved : null;
+  });
+
   // UI state
-  const [currentRole, setCurrentRole] = useState<UserRole>('sdo_officer');
+  const [currentRole, setCurrentRole] = useState<UserRole>(() => {
+    const saved = localStorage.getItem('cdc_nazira_auth_session');
+    if (saved === 'authority') return 'sdo_officer';
+    if (saved === 'verifier') return 'nazir_verifier';
+    return 'employee';
+  });
   const [activeTab, setActiveTab] = useState<'register' | 'employees' | 'sms-logs' | 'holidays'>('register');
 
   // Modals
@@ -166,44 +178,73 @@ export default function App() {
   const [isEditLeaveRecordModalOpen, setIsEditLeaveRecordModalOpen] = useState(false);
   const [selectedRequestForEdit, setSelectedRequestForEdit] = useState<LeaveRequest | null>(null);
 
-  // Admin Authentication State for Attendance Verifier & Sanctioning Authority
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem('cdc_nazira_admin_auth') === 'true';
-  });
   const [isAdminLoginModalOpen, setIsAdminLoginModalOpen] = useState(false);
+  const [loginModalInitialRole, setLoginModalInitialRole] = useState<'sdo_officer' | 'nazir_verifier'>('sdo_officer');
+  const [homeLoginRole, setHomeLoginRole] = useState<'sdo_officer' | 'nazir_verifier'>('sdo_officer');
   const [homeLoginUser, setHomeLoginUser] = useState('');
   const [homeLoginPass, setHomeLoginPass] = useState('');
   const [homeLoginError, setHomeLoginError] = useState('');
 
+  const isAuthorityAuthenticated = authSession === 'authority';
+  const isVerifierAuthenticated = authSession === 'verifier';
+  const isAdminAuthenticated = isAuthorityAuthenticated || isVerifierAuthenticated;
+
   const handleAdminLogin = (username: string, pass: string, targetRole: UserRole = 'sdo_officer') => {
     const trimmedUser = username.trim().toLowerCase();
-    const isUserValid = trimmedUser === 'admn' || trimmedUser === 'admin';
-    const isPassValid = pass === 'admn4451' || pass === 'Admn4451';
+    const isAuthorityCreds =
+      (trimmedUser === 'admn' || trimmedUser === 'admin') &&
+      (pass === 'admn4451' || pass === 'Admn4451');
+    const isVerifierCreds = trimmedUser === 'verifier' && pass === 'veri4451';
 
-    if (isUserValid && isPassValid) {
-      setIsAdminAuthenticated(true);
-      localStorage.setItem('cdc_nazira_admin_auth', 'true');
-      setCurrentRole(targetRole);
-      setHomeLoginError('');
-      setHomeLoginPass('');
-      setIsAdminLoginModalOpen(false);
-      triggerSmsToast('Authority Logged In', 'admn', 'Access granted as Verifier & Sanctioning Authority.');
-      return true;
-    } else {
-      setHomeLoginError('Invalid User ID or Password. Please try again.');
+    if (targetRole === 'nazir_verifier') {
+      if (isVerifierCreds) {
+        setAuthSession('verifier');
+        localStorage.setItem('cdc_nazira_auth_session', 'verifier');
+        setCurrentRole('nazir_verifier');
+        setHomeLoginError('');
+        setHomeLoginUser('');
+        setHomeLoginPass('');
+        setIsAdminLoginModalOpen(false);
+        triggerSmsToast(
+          'Verifier Logged In',
+          'verifier',
+          'Access granted to verify leave eligibility (Eligible / Not Eligible).'
+        );
+        return true;
+      }
+      setHomeLoginError('Invalid Verifier User ID or Password. Please try again.');
       return false;
     }
+
+    if (isAuthorityCreds) {
+      setAuthSession('authority');
+      localStorage.setItem('cdc_nazira_auth_session', 'authority');
+      setCurrentRole('sdo_officer');
+      setHomeLoginError('');
+      setHomeLoginUser('');
+      setHomeLoginPass('');
+      setIsAdminLoginModalOpen(false);
+      triggerSmsToast(
+        'Authority Logged In',
+        'admn',
+        'Access granted as Sanctioning Authority.'
+      );
+      return true;
+    }
+
+    setHomeLoginError('Invalid Authority User ID or Password. Please try again.');
+    return false;
   };
 
   const handleAdminLogout = () => {
-    setIsAdminAuthenticated(false);
+    setAuthSession(null);
+    localStorage.removeItem('cdc_nazira_auth_session');
     localStorage.removeItem('cdc_nazira_admin_auth');
     setCurrentRole('employee');
-    triggerSmsToast('Logged Out', 'admin', 'Returned to Applicant / Staff view.');
+    triggerSmsToast('Logged Out', 'Session Ended', 'Returned to Staff / Applicant view.');
   };
 
   // Employee Authentication State for Operating Casual Leave / New Leave Request
-  // User ID: emp, Password: cdc@nazira
   const [isEmployeeAuthenticated, setIsEmployeeAuthenticated] = useState<boolean>(() => {
     return localStorage.getItem('cdc_nazira_employee_auth') === 'true';
   });
@@ -231,9 +272,9 @@ export default function App() {
   };
 
   // Sanctioning Authority permission check:
-  // Exclusively Sanctioning Authority (sdo_officer with authority login) can modify or update employee data and others.
-  // Edit button is NOT available to any employee.
-  const isSanctioningAuthority = isAdminAuthenticated && currentRole === 'sdo_officer';
+  // Exclusively Sanctioning Authority (sdo_officer with authority login) can approve/reject or modify/update employee data.
+  // Verifier can ONLY verify leave eligibility (Eligible / Not Eligible) and record remarks.
+  const isSanctioningAuthority = isAuthorityAuthenticated && currentRole === 'sdo_officer';
 
   // Live Toast state
   const [activeToast, setActiveToast] = useState<{
@@ -340,13 +381,23 @@ export default function App() {
     );
   };
 
-  // 2. Attendance Verifier Recommendation
-  const handleRecommendLeave = (requestId: string, remarks: string) => {
+  // 2. Verifier Eligibility Verification (Eligible / Not Eligible + Remarks)
+  const handleRecommendLeave = (
+    requestId: string,
+    remarks: string,
+    eligibility: 'ELIGIBLE' | 'NOT_ELIGIBLE' = 'ELIGIBLE'
+  ) => {
+    if (!isVerifierAuthenticated) {
+      triggerSmsToast('Access Restricted', 'Verifier Only', 'Only the logged-in Verifier can verify leave eligibility.');
+      return;
+    }
+
     const req = leaveRequests.find((r) => r.id === requestId);
     if (!req) return;
 
     const now = new Date().toISOString();
     const smsIds = [...req.smsNotificationIds];
+    const eligibilityLabel = eligibility === 'ELIGIBLE' ? 'Eligible' : 'Not Eligible';
 
     if (gatewayConfig.enableAutomatedPushes) {
       const sms = createSmsPayload(
@@ -358,7 +409,7 @@ export default function App() {
           memoNo: req.memoNo,
           totalDays: req.totalDays,
           startDate: req.startDate,
-          recommendedBy: 'Attendance Verifier / Establishment Branch',
+          recommendedBy: `Verifier (${eligibilityLabel})`,
         }
       );
       smsIds.push(sms.id);
@@ -368,7 +419,8 @@ export default function App() {
     const updatedRequest: LeaveRequest = {
       ...req,
       status: 'RECOMMENDED',
-      recommendedBy: 'Attendance Verifier / Establishment Branch',
+      verificationEligibility: eligibility,
+      recommendedBy: 'Verifier (verifier)',
       recommendedAt: now,
       recommendationRemarks: remarks,
       smsNotificationIds: smsIds,
@@ -377,8 +429,8 @@ export default function App() {
         {
           status: 'RECOMMENDED',
           timestamp: now,
-          actor: 'Attendance Verifier / Establishment Branch',
-          remarks: remarks || 'Checked in Attendance Register Form 25. Recommended.',
+          actor: 'Verifier (verifier)',
+          remarks: `[${eligibilityLabel.toUpperCase()}] ${remarks || 'Leave eligibility verified.'}`,
         },
       ],
     };
@@ -394,7 +446,7 @@ export default function App() {
     triggerSmsToast(
       req.employeeName,
       req.contactNumberDuringLeave,
-      `Leave entry ${req.memoNo} recommended for sanction.`
+      `Leave entry ${req.memoNo} verified as ${eligibilityLabel}.`
     );
   };
 
@@ -404,6 +456,11 @@ export default function App() {
     orderNo: string,
     remarks: string
   ) => {
+    if (!isSanctioningAuthority) {
+      triggerSmsToast('Access Restricted', 'Authority Only', 'Only the Sanctioning Authority can sanction leave requests.');
+      return;
+    }
+
     const req = leaveRequests.find((r) => r.id === requestId);
     if (!req) return;
 
@@ -483,6 +540,11 @@ export default function App() {
 
   // 4. Rejection of Leave
   const handleRejectLeave = (requestId: string, reason: string) => {
+    if (!isSanctioningAuthority) {
+      triggerSmsToast('Access Restricted', 'Authority Only', 'Only the Sanctioning Authority can reject leave requests.');
+      return;
+    }
+
     const req = leaveRequests.find((r) => r.id === requestId);
     if (!req) return;
 
@@ -624,7 +686,8 @@ export default function App() {
 
   const handleOpenEditEmployee = (employee: Employee) => {
     if (!isSanctioningAuthority) {
-      if (!isAdminAuthenticated) {
+      if (!isAuthorityAuthenticated) {
+        setLoginModalInitialRole('sdo_officer');
         setIsAdminLoginModalOpen(true);
       } else {
         triggerSmsToast('Access Restricted', 'Authority Permission', 'Only the Sanctioning Authority can modify or update employee data.');
@@ -653,7 +716,8 @@ export default function App() {
 
   const handleOpenEditLeaveRecord = (request: LeaveRequest) => {
     if (!isSanctioningAuthority) {
-      if (!isAdminAuthenticated) {
+      if (!isAuthorityAuthenticated) {
+        setLoginModalInitialRole('sdo_officer');
         setIsAdminLoginModalOpen(true);
       } else {
         triggerSmsToast('Access Restricted', 'Authority Permission', 'Only the Sanctioning Authority can modify or update leave records.');
@@ -694,11 +758,17 @@ export default function App() {
       <Header
         currentRole={currentRole}
         onRoleChange={(newRole) => {
-          if (!isAdminAuthenticated && (newRole === 'sdo_officer' || newRole === 'nazir_verifier')) {
+          if (newRole === 'sdo_officer' && authSession !== 'authority') {
+            setLoginModalInitialRole('sdo_officer');
             setIsAdminLoginModalOpen(true);
-          } else {
-            setCurrentRole(newRole);
+            return;
           }
+          if (newRole === 'nazir_verifier' && authSession !== 'verifier') {
+            setLoginModalInitialRole('nazir_verifier');
+            setIsAdminLoginModalOpen(true);
+            return;
+          }
+          setCurrentRole(newRole);
         }}
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -706,15 +776,19 @@ export default function App() {
         onOpenPhoneSimulator={() => handleOpenPhoneSimulator()}
         smsCount={totalSmsSentCount}
         isAdminAuthenticated={isAdminAuthenticated}
+        authSession={authSession}
         isEmployeeAuthenticated={isEmployeeAuthenticated}
-        onOpenLoginModal={() => setIsAdminLoginModalOpen(true)}
+        onOpenLoginModal={(preferredRole) => {
+          setLoginModalInitialRole(preferredRole || 'sdo_officer');
+          setIsAdminLoginModalOpen(true);
+        }}
         onLogout={handleAdminLogout}
         onEmployeeLogout={handleEmployeeLogout}
       />
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Dedicated Home Screen Authority Login & Status Strip */}
+        {/* Dedicated Home Screen Authority / Verifier Login & Status Strip */}
         {!isAdminAuthenticated ? (
           <div className="bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 text-white rounded-xl p-5 shadow-sm border border-blue-800">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -723,21 +797,21 @@ export default function App() {
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-bold tracking-wide uppercase text-blue-200">
-                      Authority Sign In
+                      Official Portal Sign In
                     </span>
                     <span className="text-[10px] font-semibold bg-blue-500/30 text-blue-100 px-2 py-0.5 rounded border border-blue-400/30">
-                      Attendance Verifier & Sanctioning Authority
+                      Verifier &amp; Sanctioning Authority
                     </span>
                   </div>
                   <h3 className="text-base font-bold text-white">
-                    Co-District Administration, Nazira · Attendance Verifier / Establishment Branch
+                    Co-District Administration, Nazira · Establishment &amp; Leave Verification
                   </h3>
                   <p className="text-xs text-blue-200/90 max-w-xl">
-                    Sign in to verify Form 25 attendance registers, record recommendations, grant digital leave sanctions, and manage employee records.
+                    Verifiers sign in to check leave eligibility (Eligible / Not Eligible) and record remarks. Sanctioning Authority reviews verifier remarks to approve or reject leave applications.
                   </p>
                   <div className="text-[11px] text-blue-200/80 pt-1 flex items-center gap-1.5 font-medium">
                     <Lock className="w-3.5 h-3.5 text-blue-300 shrink-0" />
-                    <span>Official portal for Attendance Verifier & Sanctioning Authority.</span>
+                    <span>Role-separated access for Verifier and Sanctioning Authority.</span>
                   </div>
                 </div>
               </div>
@@ -746,10 +820,43 @@ export default function App() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleAdminLogin(homeLoginUser, homeLoginPass, 'sdo_officer');
+                  handleAdminLogin(homeLoginUser, homeLoginPass, homeLoginRole);
                 }}
                 className="bg-white/10 backdrop-blur-sm p-4 rounded-xl border border-white/20 shrink-0 w-full lg:w-auto flex flex-col gap-2.5 text-xs"
               >
+                <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-900/50 border border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHomeLoginRole('sdo_officer');
+                      setHomeLoginError('');
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                      homeLoginRole === 'sdo_officer'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-blue-200 hover:text-white'
+                    }`}
+                  >
+                    <ShieldCheck className="w-3 h-3" />
+                    <span>Authority</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHomeLoginRole('nazir_verifier');
+                      setHomeLoginError('');
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                      homeLoginRole === 'nazir_verifier'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-blue-200 hover:text-white'
+                    }`}
+                  >
+                    <UserCheck className="w-3 h-3" />
+                    <span>Verifier</span>
+                  </button>
+                </div>
+
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div>
                     <label className="block text-[10px] uppercase font-semibold text-blue-200 mb-1">
@@ -788,62 +895,104 @@ export default function App() {
                 <div className="pt-1">
                   <button
                     type="submit"
-                    className="w-full py-1.5 px-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-md transition-colors text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                    className={`w-full py-1.5 px-3 text-white font-bold rounded-md transition-colors text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${
+                      homeLoginRole === 'nazir_verifier'
+                        ? 'bg-emerald-600 hover:bg-emerald-500'
+                        : 'bg-blue-600 hover:bg-blue-500'
+                    }`}
                   >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Login as Authority</span>
+                    {homeLoginRole === 'nazir_verifier' ? (
+                      <>
+                        <UserCheck className="w-3.5 h-3.5" />
+                        <span>Login as Verifier</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Login as Authority</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </form>
             </div>
           </div>
-        ) : (
+        ) : authSession === 'verifier' ? (
           <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 shadow-2xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-emerald-700 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                  <ShieldCheck className="w-5 h-5" />
+                  <UserCheck className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
-                      Logged In: User ID admn
+                      Logged In: User ID verifier
                     </span>
                     <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-semibold border border-emerald-300">
-                      AUTHENTICATED
+                      VERIFIER
                     </span>
                   </div>
                   <p className="text-xs text-emerald-900 font-medium">
-                    Attendance Verifier / Establishment Branch & Sanctioning Authority (Co-District Administration, Nazira)
+                    Leave Eligibility Verification Only (Mark Eligible / Not Eligible &amp; Record Remarks) · Co-District Administration, Nazira
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <div className="inline-flex rounded-lg p-0.5 bg-emerald-100 border border-emerald-300 text-xs">
-                  <button
-                    onClick={() => setCurrentRole('nazir_verifier')}
-                    className={`px-3 py-1 rounded-md font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      currentRole === 'nazir_verifier'
-                        ? 'bg-white text-emerald-950 shadow-2xs'
-                        : 'text-emerald-800 hover:text-emerald-950'
-                    }`}
-                  >
-                    <UserCheck className="w-3 h-3 text-emerald-700" />
-                    <span>Attendance Verifier / Establishment</span>
-                  </button>
-                  <button
-                    onClick={() => setCurrentRole('sdo_officer')}
-                    className={`px-3 py-1 rounded-md font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                      currentRole === 'sdo_officer'
-                        ? 'bg-white text-emerald-950 shadow-2xs'
-                        : 'text-emerald-800 hover:text-emerald-950'
-                    }`}
-                  >
-                    <ShieldCheck className="w-3 h-3 text-blue-700" />
-                    <span>Sanctioning Authority</span>
-                  </button>
+                <button
+                  onClick={() => {
+                    setLoginModalInitialRole('sdo_officer');
+                    setIsAdminLoginModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 text-xs font-semibold text-blue-800 bg-white hover:bg-blue-50 border border-blue-300 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-blue-700" />
+                  <span>Authority Login</span>
+                </button>
+                <button
+                  onClick={handleAdminLogout}
+                  className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-white hover:bg-red-50 border border-red-300 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                >
+                  <LogOut className="w-3 h-3" />
+                  <span>Logout</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-800 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                  <ShieldCheck className="w-5 h-5" />
                 </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-blue-950 uppercase tracking-wide">
+                      Logged In: User ID admn
+                    </span>
+                    <span className="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-semibold border border-blue-300">
+                      SANCTIONING AUTHORITY
+                    </span>
+                  </div>
+                  <p className="text-xs text-blue-900 font-medium">
+                    Sanctioning Authority (Review Verifier Remarks, Approve / Reject Leaves &amp; Manage Records) · Co-District Administration, Nazira
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => {
+                    setLoginModalInitialRole('nazir_verifier');
+                    setIsAdminLoginModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-white hover:bg-emerald-50 border border-emerald-300 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Verifier Login</span>
+                </button>
                 <button
                   onClick={handleAdminLogout}
                   className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-white hover:bg-red-50 border border-red-300 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
@@ -955,19 +1104,20 @@ export default function App() {
             onDeleteRequest={isSanctioningAuthority ? handleDeleteLeaveRequest : undefined}
             onClearAllRequests={isSanctioningAuthority ? handleClearAllRequests : undefined}
             onQuickSanction={(req) => {
-              if (!isAdminAuthenticated || currentRole !== 'sdo_officer') {
+              if (!isAuthorityAuthenticated || currentRole !== 'sdo_officer') {
+                setLoginModalInitialRole('sdo_officer');
                 setIsAdminLoginModalOpen(true);
                 return;
               }
-              const orderNo = `NZR/ESTT/CL-ORD/2026/${Math.floor(100 + Math.random() * 900)}`;
-              handleSanctionLeave(req.id, orderNo, 'Sanctioned by Co-District Administration, Nazira.');
+              handleSelectRequest(req);
             }}
             onQuickRecommend={(req) => {
-              if (!isAdminAuthenticated) {
+              if (!isVerifierAuthenticated) {
+                setLoginModalInitialRole('nazir_verifier');
                 setIsAdminLoginModalOpen(true);
                 return;
               }
-              handleRecommendLeave(req.id, 'Verified in Form 25 Attendance Register. Recommended.');
+              handleSelectRequest(req);
             }}
             onViewOrder={handleViewOrder}
             onEditRequest={isSanctioningAuthority ? handleOpenEditLeaveRecord : undefined}
@@ -1003,10 +1153,10 @@ export default function App() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Government of Assam Gazetted & Restricted Holidays 2026
+                  Assam Holidays 2027 ({ASSAM_HOLIDAYS_2027.length} Holidays)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Official civil schedule for Co-District Administration, Nazira, District Sivasagar
+                  Government of Assam Official Holiday Schedule for Co-District Administration, Nazira, District Sivasagar
                 </p>
               </div>
               <button
@@ -1018,27 +1168,37 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {ASSAM_HOLIDAYS_2026.slice(0, 12).map((h) => (
-                <div
-                  key={h.date}
-                  className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white transition-colors flex items-center justify-between text-xs"
-                >
-                  <div>
-                    <div className="font-mono text-[11px] text-slate-500">{h.date}</div>
-                    <div className="font-bold text-slate-900 mt-0.5">{h.name}</div>
-                    <div className="text-[10px] text-slate-400">{h.description}</div>
-                  </div>
-                  <span
-                    className={`text-[9px] font-semibold px-2 py-0.5 rounded border ${
-                      h.type === 'GAZETTED'
-                        ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
-                        : 'text-purple-800 bg-purple-50 border-purple-200'
-                    }`}
+              {ASSAM_HOLIDAYS_2027.map((h) => {
+                const [y, m, d] = h.date.split('-').map(Number);
+                const dateObj = new Date(y, m - 1, d);
+                const formattedDate = dateObj.toLocaleDateString('en-IN', {
+                  day: '2-digit',
+                  month: 'short',
+                  year: 'numeric',
+                  weekday: 'short',
+                });
+                return (
+                  <div
+                    key={h.date + h.name}
+                    className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white transition-colors flex items-center justify-between gap-2 text-xs"
                   >
-                    {h.type}
-                  </span>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <div className="font-mono text-[11px] text-slate-500">{formattedDate}</div>
+                      <div className="font-bold text-slate-900 mt-0.5">{h.name}</div>
+                      <div className="text-[10px] text-slate-400">{h.description}</div>
+                    </div>
+                    <span
+                      className={`text-[9px] font-semibold px-2 py-0.5 rounded border shrink-0 ${
+                        h.type === 'GAZETTED'
+                          ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                          : 'text-purple-800 bg-purple-50 border-purple-200'
+                      }`}
+                    >
+                      {h.type}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -1128,7 +1288,7 @@ export default function App() {
       <HolidayCalendarModal
         isOpen={isHolidayModalOpen}
         onClose={() => setIsHolidayModalOpen(false)}
-        holidays={ASSAM_HOLIDAYS_2026}
+        holidays={ASSAM_HOLIDAYS_2027}
       />
 
       <NewEmployeeModal
@@ -1181,12 +1341,13 @@ export default function App() {
         onDeleteLeaveRequest={handleDeleteLeaveRequest}
       />
 
-      {/* Admin Login Modal for Attendance Verifier & Sanctioning Authority */}
+      {/* Admin Login Modal for Verifier & Sanctioning Authority */}
       <AdminLoginModal
         isOpen={isAdminLoginModalOpen}
         onClose={() => setIsAdminLoginModalOpen(false)}
+        initialRole={loginModalInitialRole}
         onLoginSuccess={(user, pass, role) => {
-          return handleAdminLogin(user, pass, role || 'sdo_officer');
+          return handleAdminLogin(user, pass, role || loginModalInitialRole);
         }}
       />
 

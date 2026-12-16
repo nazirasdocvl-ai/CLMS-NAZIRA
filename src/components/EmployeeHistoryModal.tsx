@@ -156,13 +156,19 @@ export const EmployeeHistoryModal: React.FC<EmployeeHistoryModalProps> = ({
                             req.status === 'SANCTIONED'
                               ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
                               : req.status === 'RECOMMENDED'
-                              ? 'text-blue-800 bg-blue-50 border-blue-200'
+                              ? req.verificationEligibility === 'NOT_ELIGIBLE'
+                                ? 'text-red-800 bg-red-50 border-red-200'
+                                : 'text-blue-800 bg-blue-50 border-blue-200'
                               : req.status === 'REJECTED'
                               ? 'text-red-800 bg-red-50 border-red-200'
                               : 'text-amber-800 bg-amber-50 border-amber-200'
                           }`}
                         >
-                          {req.status}
+                          {req.status === 'RECOMMENDED'
+                            ? req.verificationEligibility === 'NOT_ELIGIBLE'
+                              ? 'Verified: Not Eligible'
+                              : 'Verified: Eligible'
+                            : req.status}
                         </span>
                       </div>
 
@@ -171,6 +177,12 @@ export const EmployeeHistoryModal: React.FC<EmployeeHistoryModalProps> = ({
                         <span className="text-slate-400 mx-1.5">·</span>
                         <span>{req.reasonCategory}: {req.reasonDetails}</span>
                       </div>
+
+                      {req.recommendationRemarks && (
+                        <div className="text-[11px] text-slate-600 bg-slate-50 px-2 py-1 rounded border border-slate-200/70">
+                          <strong className="text-slate-800">Verifier Remarks:</strong> {req.recommendationRemarks}
+                        </div>
+                      )}
 
                       {req.stationLeaveRequired && (
                         <div className="flex items-center gap-1 text-[11px] text-amber-700 font-medium">

@@ -12,8 +12,9 @@ interface HeaderProps {
   onOpenPhoneSimulator: () => void;
   smsCount: number;
   isAdminAuthenticated: boolean;
+  authSession?: 'authority' | 'verifier' | null;
   isEmployeeAuthenticated?: boolean;
-  onOpenLoginModal: () => void;
+  onOpenLoginModal: (preferredRole?: 'sdo_officer' | 'nazir_verifier') => void;
   onLogout: () => void;
   onEmployeeLogout?: () => void;
 }
@@ -27,6 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenPhoneSimulator,
   smsCount,
   isAdminAuthenticated,
+  authSession = null,
   isEmployeeAuthenticated = false,
   onOpenLoginModal,
   onLogout,
@@ -94,27 +96,47 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'border-transparent text-slate-600'
               }`}
             >
-              Assam Holidays 2026
+              Assam Holidays 2027
             </button>
           </nav>
 
-          {/* Zone 3: Primary action & admin status */}
+          {/* Zone 3: Primary action & admin/verifier status */}
           <div className="flex items-center gap-2.5 shrink-0">
             {isAdminAuthenticated ? (
-              <div className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg">
-                <ShieldCheck className="w-3.5 h-3.5 text-blue-700 shrink-0" />
-                <span className="text-xs font-semibold text-blue-900 hidden lg:inline">
-                  Admin: Verifier & Sanctioning Authority
-                </span>
-                <span className="text-xs font-semibold text-blue-900 lg:hidden">
-                  Admin Active
-                </span>
-                <button
-                  onClick={onLogout}
-                  className="ml-1 text-[11px] text-red-600 hover:text-red-800 font-medium cursor-pointer underline"
-                >
-                  Logout
-                </button>
+              <div className="flex items-center gap-2">
+                {authSession === 'verifier' ? (
+                  <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                    <UserCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <span className="text-xs font-semibold text-emerald-900 hidden lg:inline">
+                      Verifier Active (verifier)
+                    </span>
+                    <span className="text-xs font-semibold text-emerald-900 lg:hidden">
+                      Verifier Active
+                    </span>
+                    <button
+                      onClick={onLogout}
+                      className="ml-1 text-[11px] text-red-600 hover:text-red-800 font-medium cursor-pointer underline"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg">
+                    <ShieldCheck className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                    <span className="text-xs font-semibold text-blue-900 hidden lg:inline">
+                      Authority Active (admn)
+                    </span>
+                    <span className="text-xs font-semibold text-blue-900 lg:hidden">
+                      Authority Active
+                    </span>
+                    <button
+                      onClick={onLogout}
+                      className="ml-1 text-[11px] text-red-600 hover:text-red-800 font-medium cursor-pointer underline"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                )}
               </div>
             ) : isEmployeeAuthenticated ? (
               <div className="flex items-center gap-2">
@@ -134,22 +156,22 @@ export const Header: React.FC<HeaderProps> = ({
                   )}
                 </div>
                 <button
-                  onClick={onOpenLoginModal}
+                  onClick={() => onOpenLoginModal('sdo_officer')}
                   className="px-2.5 py-1.5 text-xs font-semibold text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
-                  title="Login as Verifier & Sanctioning Authority"
+                  title="Login as Verifier or Sanctioning Authority"
                 >
                   <ShieldCheck className="w-3.5 h-3.5 text-blue-700" />
-                  <span className="hidden sm:inline">Authority Login</span>
+                  <span className="hidden sm:inline">Authority / Verifier Login</span>
                 </button>
               </div>
             ) : (
               <button
-                onClick={onOpenLoginModal}
+                onClick={() => onOpenLoginModal('sdo_officer')}
                 className="px-2.5 py-1.5 text-xs font-semibold text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
-                title="Login as Verifier & Sanctioning Authority"
+                title="Login as Verifier or Sanctioning Authority"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-blue-700" />
-                <span>Authority Login</span>
+                <span>Authority / Verifier Login</span>
               </button>
             )}
 
@@ -180,8 +202,8 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="inline-flex rounded-md p-0.5 bg-slate-200/70 border border-slate-200">
               <button
                 onClick={() => {
-                  if (!isAdminAuthenticated) {
-                    onOpenLoginModal();
+                  if (authSession !== 'authority') {
+                    onOpenLoginModal('sdo_officer');
                   } else {
                     onRoleChange('sdo_officer');
                   }
@@ -191,15 +213,15 @@ export const Header: React.FC<HeaderProps> = ({
                     ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
-                title="Sanctioning Authority (Co-District Administration, Nazira)"
+                title="Sanctioning Authority Login Required (admn)"
               >
                 <ShieldCheck className="w-3 h-3 text-blue-700" />
                 <span>Co-District Commissioner / Sanctioning Authority</span>
               </button>
               <button
                 onClick={() => {
-                  if (!isAdminAuthenticated) {
-                    onOpenLoginModal();
+                  if (authSession !== 'verifier') {
+                    onOpenLoginModal('nazir_verifier');
                   } else {
                     onRoleChange('nazir_verifier');
                   }
@@ -209,10 +231,10 @@ export const Header: React.FC<HeaderProps> = ({
                     ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
-                title="Attendance Verifier / Establishment Branch"
+                title="Verifier Login Required (verifier)"
               >
-                <UserCheck className="w-3 h-3 text-blue-600" />
-                <span>Attendance Verifier / Establishment Branch</span>
+                <UserCheck className="w-3 h-3 text-emerald-600" />
+                <span>Verifier (Eligibility Check)</span>
               </button>
               <button
                 onClick={() => onRoleChange('employee')}

@@ -36,7 +36,7 @@ export const HolidayCalendarModal: React.FC<HolidayCalendarModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/50">
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              Government of Assam Official Holiday Calendar 2026
+              Government of Assam Official Holiday Calendar 2027
             </h2>
             <p className="text-xs text-slate-500">
               Applicable to Co-District Administration, Nazira, Dist: Sivasagar
@@ -92,37 +92,44 @@ export const HolidayCalendarModal: React.FC<HolidayCalendarModalProps> = ({
 
           {/* Holidays List */}
           <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 overflow-hidden">
-            {filteredHolidays.map((h) => {
-              const dateObj = new Date(h.date);
-              const dayOfWeek = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+            {filteredHolidays.length === 0 ? (
+              <div className="p-8 text-center text-slate-400 text-xs">
+                No holidays match your current filter.
+              </div>
+            ) : (
+              filteredHolidays.map((h) => {
+                const [year, month, day] = h.date.split('-').map(Number);
+                const dateObj = new Date(year, month - 1, day);
+                const dayOfWeek = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
 
-              return (
-                <div key={h.date + h.name} className="p-3 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <div className="w-14 text-center bg-slate-100 rounded-md p-1.5 border border-slate-200 font-mono">
-                      <span className="block text-[10px] text-slate-500 uppercase">{dayOfWeek}</span>
-                      <span className="block text-sm font-bold text-slate-900">{dateObj.getDate()}</span>
-                      <span className="block text-[9px] text-slate-500 uppercase">{dateObj.toLocaleDateString('en-US', { month: 'short' })}</span>
+                return (
+                  <div key={h.date + h.name} className="p-3 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-14 text-center bg-slate-100 rounded-md p-1.5 border border-slate-200 font-mono">
+                        <span className="block text-[10px] text-slate-500 uppercase">{dayOfWeek}</span>
+                        <span className="block text-sm font-bold text-slate-900">{dateObj.getDate()}</span>
+                        <span className="block text-[9px] text-slate-500 uppercase">{dateObj.toLocaleDateString('en-US', { month: 'short' })}</span>
+                      </div>
+
+                      <div>
+                        <h4 className="font-bold text-slate-900 text-xs">{h.name}</h4>
+                        <p className="text-[11px] text-slate-500">{h.description || 'Public holiday'}</p>
+                      </div>
                     </div>
 
-                    <div>
-                      <h4 className="font-bold text-slate-900 text-xs">{h.name}</h4>
-                      <p className="text-[11px] text-slate-500">{h.description || 'Public holiday'}</p>
-                    </div>
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
+                        h.type === 'GAZETTED'
+                          ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                          : 'text-purple-800 bg-purple-50 border-purple-200'
+                      }`}
+                    >
+                      {h.type}
+                    </span>
                   </div>
-
-                  <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
-                      h.type === 'GAZETTED'
-                        ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
-                        : 'text-purple-800 bg-purple-50 border-purple-200'
-                    }`}
-                  >
-                    {h.type}
-                  </span>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
 

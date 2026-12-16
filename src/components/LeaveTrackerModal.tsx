@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LeaveRequest, SMSNotification, UserRole } from '../types';
 import { X, CheckCircle2, Clock, AlertTriangle, FileText, Send, Smartphone, ShieldCheck, MapPin, UserCheck, Edit3 } from 'lucide-react';
 
@@ -8,7 +8,7 @@ interface LeaveTrackerModalProps {
   request: LeaveRequest | null;
   currentRole: UserRole;
   smsNotifications: SMSNotification[];
-  onRecommend: (requestId: string, remarks: string) => void;
+  onRecommend: (requestId: string, remarks: string, eligibility: 'ELIGIBLE' | 'NOT_ELIGIBLE') => void;
   onSanction: (requestId: string, orderNo: string, remarks: string) => void;
   onReject: (requestId: string, reason: string) => void;
   onViewSanctionOrder: (request: LeaveRequest) => void;
@@ -31,10 +31,23 @@ export const LeaveTrackerModal: React.FC<LeaveTrackerModalProps> = ({
   onEditRequest,
   canEdit = false,
 }) => {
-  const [recommendRemarks, setRecommendRemarks] = useState('Verified with Attendance Register Form 25. Leave balance is in order. Recommended for formal sanction.');
+  const [eligibility, setEligibility] = useState<'ELIGIBLE' | 'NOT_ELIGIBLE'>('ELIGIBLE');
+  const [recommendRemarks, setRecommendRemarks] = useState('Verified with Attendance Register Form 25. Leave balance is in order. Eligible for sanction.');
   const [sanctionRemarks, setSanctionRemarks] = useState('Casual Leave sanctioned as prayed for. Station leave granted.');
   const [rejectReason, setRejectReason] = useState('');
   const [showRejectInput, setShowRejectInput] = useState(false);
+  const [actionError, setActionError] = useState('');
+
+  useEffect(() => {
+    if (isOpen && request) {
+      setEligibility('ELIGIBLE');
+      setRecommendRemarks('Verified with Attendance Register Form 25. Leave balance is in order. Eligible for sanction.');
+      setSanctionRemarks('Casual Leave sanctioned as prayed for. Station leave granted.');
+      setRejectReason('');
+      setShowRejectInput(false);
+      setActionError('');
+    }
+  }, [isOpen, request?.id]);
 
   if (!isOpen || !request) return null;
 
@@ -124,20 +137,37 @@ export const LeaveTrackerModal: React.FC<LeaveTrackerModalProps> = ({
 
               {/* Step 2 */}
               <div className={`p-3 rounded-lg border text-xs ${
-                request.status === 'RECOMMENDED' || request.status === 'SANCTIONED'
-                  ? 'bg-white border-blue-300 shadow-2xs'
+                request.status === 'RECOMMENDED' || request.status === 'SANCTIONED' || request.recommendedAt
+                  ? request.verificationEligibility === 'NOT_ELIGIBLE'
+                    ? 'bg-white border-red-300 shadow-2xs'
+                    : 'bg-white border-blue-300 shadow-2xs'
                   : 'bg-slate-50 border-slate-200 text-slate-500'
               }`}>
-                <div className="flex items-center gap-2 font-semibold text-slate-900 mb-1">
-                  {request.status === 'RECOMMENDED' || request.status === 'SANCTIONED' ? (
-                    <CheckCircle2 className="w-4 h-4 text-blue-600" />
-                  ) : (
-                    <Clock className="w-4 h-4 text-slate-400" />
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                    {request.status === 'RECOMMENDED' || request.status === 'SANCTIONED' || request.recommendedAt ? (
+                      request.verificationEligibility === 'NOT_ELIGIBLE' ? (
+                        <AlertTriangle className="w-4 h-4 text-red-600" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 text-blue-600" />
+                      )
+                    ) : (
+                      <Clock className="w-4 h-4 text-slate-400" />
+                    )}
+                    <span>2. Verifier Check</span>
+                  </div>
+                  {(request.status === 'RECOMMENDED' || request.recommendedAt) && (
+                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                      request.verificationEligibility === 'NOT_ELIGIBLE'
+                        ? 'bg-red-50 text-red-700 border-red-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    }`}>
+                      {request.verificationEligibility === 'NOT_ELIGIBLE' ? 'NOT ELIGIBLE' : 'ELIGIBLE'}
+                    </span>
                   )}
-                  <span>2. Nazir Verification</span>
                 </div>
                 <p className="text-[11px] text-slate-600">
-                  {request.recommendedBy || 'Awaiting Nazir review'}
+                  {request.recommendedBy || 'Awaiting Verifier check'}
                 </p>
                 {request.recommendedAt && (
                   <p className="text-[10px] text-slate-400 mt-1 font-mono">
@@ -235,41 +265,172 @@ export const LeaveTrackerModal: React.FC<LeaveTrackerModalProps> = ({
             )}
           </div>
 
-          {/* Action Cockpit for Attendance Verifier or Co-District Commissioner */}
+          {/* Verifier Remarks Summary (visible whenever verified, even after Sanction/Rejection) */}
+          {(request.recommendedAt || request.recommendationRemarks) && (
+            <div className={`rounded-xl p-4 border space-y-2 ${
+              request.verificationEligibility === 'NOT_ELIGIBLE'
+                ? 'bg-red-50/70 border-red-200'
+                : 'bg-blue-50/70 border-blue-200'
+            }`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                  <UserCheck className={`w-4 h-4 ${
+                    request.verificationEligibility === 'NOT_ELIGIBLE' ? 'text-red-600' : 'text-blue-700'
+                  }`} />
+                  <span>Verifier Eligibility Report & Remarks</span>
+                </div>
+                <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded border ${
+                  request.verificationEligibility === 'NOT_ELIGIBLE'
+                    ? 'bg-red-100 text-red-800 border-red-300'
+                    : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                }`}>
+                  {request.verificationEligibility === 'NOT_ELIGIBLE' ? 'NOT ELIGIBLE' : 'ELIGIBLE'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-800 bg-white p-3 rounded-lg border border-slate-200/80 leading-relaxed">
+                {request.recommendationRemarks || 'No remarks recorded.'}
+              </p>
+              <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <span>Verified by: <strong>{request.recommendedBy || 'Verifier'}</strong></span>
+                {request.recommendedAt && (
+                  <span className="font-mono">{new Date(request.recommendedAt).toLocaleString()}</span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Action Cockpit for Verifier or Sanctioning Authority */}
           {request.status !== 'SANCTIONED' && request.status !== 'REJECTED' && (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
               <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2 uppercase tracking-wider">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <span>Administrative Actions (Acting as {currentRole === 'sdo_officer' ? 'Co-District Commissioner, Nazira' : currentRole === 'nazir_verifier' ? 'Attendance Verifier / Establishment Branch' : 'Employee'})</span>
+                <span>
+                  Administrative Actions (Acting as{' '}
+                  {currentRole === 'sdo_officer'
+                    ? 'Co-District Commissioner / Sanctioning Authority'
+                    : currentRole === 'nazir_verifier'
+                    ? 'Verifier (Eligibility Check Only)'
+                    : 'Employee'}
+                  )
+                </span>
               </h3>
 
-              {/* If Verifier & Submitted */}
-              {request.status === 'SUBMITTED' && (currentRole === 'nazir_verifier' || currentRole === 'sdo_officer') && (
-                <div className="space-y-2 p-3 bg-white rounded-lg border border-slate-200">
-                  <label className="block text-xs font-medium text-slate-700">
-                    Attendance Verifier / Establishment Branch Notes (Form 25 check):
-                  </label>
-                  <input
-                    type="text"
-                    value={recommendRemarks}
-                    onChange={(e) => setRecommendRemarks(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
+              {/* Verifier Only: Verify Eligibility (Eligible / Not Eligible) */}
+              {currentRole === 'nazir_verifier' && request.status === 'SUBMITTED' && (
+                <div className="space-y-3 p-3.5 bg-white rounded-lg border border-slate-200">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-800">
+                      Leave Eligibility Verdict (Form 25 & Leave Balance Check):
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEligibility('ELIGIBLE');
+                          setRecommendRemarks('Verified with Attendance Register Form 25. Leave balance is in order. Eligible for sanction.');
+                        }}
+                        className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex items-start gap-2 ${
+                          eligibility === 'ELIGIBLE'
+                            ? 'border-emerald-600 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-500'
+                            : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${eligibility === 'ELIGIBLE' ? 'text-emerald-600' : 'text-slate-400'}`} />
+                        <div>
+                          <div className="text-xs font-bold">Eligible</div>
+                          <div className="text-[11px] text-slate-500">Leave balance & records verified</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEligibility('NOT_ELIGIBLE');
+                          setRecommendRemarks('Leave request is not eligible due to insufficient balance or register discrepancy.');
+                        }}
+                        className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex items-start gap-2 ${
+                          eligibility === 'NOT_ELIGIBLE'
+                            ? 'border-red-600 bg-red-50 text-red-950 ring-1 ring-red-500'
+                            : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${eligibility === 'NOT_ELIGIBLE' ? 'text-red-600' : 'text-slate-400'}`} />
+                        <div>
+                          <div className="text-xs font-bold">Not Eligible</div>
+                          <div className="text-[11px] text-slate-500">Quota exhausted / discrepancy found</div>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-slate-700">
+                      Verifier Remarks (Visible to Sanctioning Authority during approval):
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={recommendRemarks}
+                      onChange={(e) => {
+                        setRecommendRemarks(e.target.value);
+                        if (actionError) setActionError('');
+                      }}
+                      placeholder="Enter eligibility verification remarks for the Sanctioning Authority..."
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                  </div>
+
+                  {actionError && (
+                    <div className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded px-2.5 py-1.5">
+                      {actionError}
+                    </div>
+                  )}
+
                   <div className="flex gap-2 justify-end">
                     <button
-                      onClick={() => onRecommend(request.id, recommendRemarks)}
-                      className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-md shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                      onClick={() => {
+                        if (!recommendRemarks.trim()) {
+                          setActionError('Please enter verification remarks.');
+                          return;
+                        }
+                        setActionError('');
+                        onRecommend(request.id, recommendRemarks.trim(), eligibility);
+                      }}
+                      className={`px-4 py-2 text-xs font-semibold text-white rounded-md shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer ${
+                        eligibility === 'NOT_ELIGIBLE'
+                          ? 'bg-red-600 hover:bg-red-700'
+                          : 'bg-blue-600 hover:bg-blue-700'
+                      }`}
                     >
                       <UserCheck className="w-3.5 h-3.5" />
-                      <span>Verify & Forward for Sanction Order</span>
+                      <span>Submit Verification ({eligibility === 'ELIGIBLE' ? 'Eligible' : 'Not Eligible'})</span>
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Co-District Administration, Nazira Sanction Action (Sanctioning Authority Only) */}
+              {/* Verifier Viewing Already-Verified Request */}
+              {currentRole === 'nazir_verifier' && request.status === 'RECOMMENDED' && (
+                <div className="p-3 bg-white rounded-lg border border-slate-200 text-xs text-slate-600">
+                  This leave record has been verified as{' '}
+                  <strong className={request.verificationEligibility === 'NOT_ELIGIBLE' ? 'text-red-700' : 'text-emerald-700'}>
+                    {request.verificationEligibility === 'NOT_ELIGIBLE' ? 'Not Eligible' : 'Eligible'}
+                  </strong>{' '}
+                  and placed before the Sanctioning Authority for final decision. Verifiers cannot approve or reject leaves.
+                </div>
+              )}
+
+              {/* Sanctioning Authority Approval Panel */}
               {currentRole === 'sdo_officer' && (
-                <div className="space-y-3 p-3 bg-white rounded-lg border border-slate-200">
+                <div className="space-y-3 p-3.5 bg-white rounded-lg border border-slate-200">
+                  {!request.recommendedAt && (
+                    <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>
+                        <strong>Pending Verifier Check:</strong> This application has not yet been verified by the Verifier (<span className="font-mono">verifier</span>).
+                      </span>
+                    </div>
+                  )}
+
                   <div className="space-y-1">
                     <label className="block text-xs font-medium text-slate-700">
                       Sanction Order Remarks:
@@ -293,13 +454,13 @@ export const LeaveTrackerModal: React.FC<LeaveTrackerModalProps> = ({
 
                       <button
                         onClick={() => {
-                          const orderNo = `NZR/ESTT/CL-ORD/2026/${Math.floor(100 + Math.random() * 900)}`;
+                          const orderNo = `NZR/ESTT/CL-ORD/2027/${Math.floor(100 + Math.random() * 900)}`;
                           onSanction(request.id, orderNo, sanctionRemarks);
                         }}
                         className="px-5 py-2 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-md shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                       >
                         <ShieldCheck className="w-4 h-4" />
-                        <span>Sanction Casual Leave & Dispatch Automated SMS</span>
+                        <span>Sanction Casual Leave</span>
                       </button>
                     </div>
                   ) : (
@@ -309,14 +470,25 @@ export const LeaveTrackerModal: React.FC<LeaveTrackerModalProps> = ({
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. Administrative exigency; important assembly election meeting scheduled"
+                        placeholder="e.g. Marked Not Eligible by Verifier / Administrative exigency"
                         value={rejectReason}
-                        onChange={(e) => setRejectReason(e.target.value)}
+                        onChange={(e) => {
+                          setRejectReason(e.target.value);
+                          if (actionError) setActionError('');
+                        }}
                         className="w-full px-3 py-1.5 text-xs border border-red-300 rounded-md focus:ring-2 focus:ring-red-500 focus:outline-none"
                       />
+                      {actionError && (
+                        <div className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded px-2.5 py-1.5">
+                          {actionError}
+                        </div>
+                      )}
                       <div className="flex gap-2 justify-end">
                         <button
-                          onClick={() => setShowRejectInput(false)}
+                          onClick={() => {
+                            setShowRejectInput(false);
+                            setActionError('');
+                          }}
                           className="px-3 py-1 text-xs text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
                         >
                           Cancel
@@ -324,18 +496,26 @@ export const LeaveTrackerModal: React.FC<LeaveTrackerModalProps> = ({
                         <button
                           onClick={() => {
                             if (!rejectReason.trim()) {
-                              alert('Please state the rejection reason.');
+                              setActionError('Please state the rejection reason.');
                               return;
                             }
-                            onReject(request.id, rejectReason);
+                            setActionError('');
+                            onReject(request.id, rejectReason.trim());
                           }}
                           className="px-4 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-md cursor-pointer"
                         >
-                          Confirm Rejection & Send SMS
+                          Confirm Rejection
                         </button>
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Employee view of pending status */}
+              {currentRole === 'employee' && (
+                <div className="p-3 bg-white rounded-lg border border-slate-200 text-xs text-slate-600">
+                  Login as <strong>Verifier</strong> (<span className="font-mono">verifier</span>) to verify leave eligibility, or as <strong>Sanctioning Authority</strong> (<span className="font-mono">admn</span>) to approve or reject.
                 </div>
               )}
             </div>

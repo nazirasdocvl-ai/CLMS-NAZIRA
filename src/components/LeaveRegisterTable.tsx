@@ -102,8 +102,8 @@ export const LeaveRegisterTable: React.FC<LeaveRegisterTableProps> = ({
     document.body.removeChild(link);
   };
 
-  const getStatusBadge = (status: LeaveRequest['status']) => {
-    switch (status) {
+  const getStatusBadge = (req: LeaveRequest) => {
+    switch (req.status) {
       case 'SANCTIONED':
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
@@ -111,15 +111,19 @@ export const LeaveRegisterTable: React.FC<LeaveRegisterTableProps> = ({
           </span>
         );
       case 'RECOMMENDED':
-        return (
+        return req.verificationEligibility === 'NOT_ELIGIBLE' ? (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-800 bg-red-50 px-2 py-0.5 rounded border border-red-200">
+            Verified: Not Eligible
+          </span>
+        ) : (
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-800 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-            Recommended
+            Verified: Eligible
           </span>
         );
       case 'SUBMITTED':
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-            Pending Review
+            Pending Verification
           </span>
         );
       case 'REJECTED':
@@ -131,7 +135,7 @@ export const LeaveRegisterTable: React.FC<LeaveRegisterTableProps> = ({
       default:
         return (
           <span className="text-[11px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
-            {status}
+            {req.status}
           </span>
         );
     }
@@ -319,7 +323,15 @@ export const LeaveRegisterTable: React.FC<LeaveRegisterTableProps> = ({
 
                     {/* Status */}
                     <td className="py-3 px-3.5 whitespace-nowrap">
-                      {getStatusBadge(req.status)}
+                      {getStatusBadge(req)}
+                      {req.recommendationRemarks && (
+                        <div
+                          className="text-[10px] text-slate-500 max-w-[180px] truncate mt-0.5"
+                          title={req.recommendationRemarks}
+                        >
+                          {req.recommendationRemarks}
+                        </div>
+                      )}
                     </td>
 
                     {/* Actions */}
@@ -343,25 +355,25 @@ export const LeaveRegisterTable: React.FC<LeaveRegisterTableProps> = ({
                           </button>
                         )}
 
-                        {/* Quick Nazir Recommend */}
-                        {req.status === 'SUBMITTED' && (currentRole === 'nazir_verifier' || currentRole === 'sdo_officer') && (
+                        {/* Verifier Only: Verify Leave Eligibility */}
+                        {req.status === 'SUBMITTED' && currentRole === 'nazir_verifier' && (
                           <button
                             onClick={() => onQuickRecommend(req)}
-                            className="px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded transition-colors cursor-pointer"
-                            title="Verify in Register & Recommend"
+                            className="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded transition-colors cursor-pointer"
+                            title="Verify Leave Eligibility (Eligible / Not Eligible)"
                           >
-                            Recommend
+                            Verify Eligibility
                           </button>
                         )}
 
-                        {/* Quick Co-District Administration Sanction */}
-                        {(req.status === 'SUBMITTED' || req.status === 'RECOMMENDED') && (currentRole === 'sdo_officer') && (
+                        {/* Sanctioning Authority: Review Verifier Remarks & Approve/Reject */}
+                        {(req.status === 'SUBMITTED' || req.status === 'RECOMMENDED') && currentRole === 'sdo_officer' && (
                           <button
                             onClick={() => onQuickSanction(req)}
                             className="px-2.5 py-1 text-[11px] font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded transition-colors cursor-pointer shadow-2xs"
-                            title="Sanction & Issue Formal Order"
+                            title="Review Verifier Remarks & Approve/Reject"
                           >
-                            Sanction
+                            Review &amp; Approve
                           </button>
                         )}
 
