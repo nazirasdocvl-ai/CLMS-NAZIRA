@@ -1,34 +1,34 @@
-export type Branch =
-  | 'TN, R &DM'
-  | 'R & DM Branch'
-  | 'Census'
-  | 'Administration'
-  | 'Administration Branch'
-  | 'RKG, Enaroachment, Settlement Branch'
-  | 'RKG'
-  | 'Settlement'
-  | 'DDevelopment Branch'
-  | 'Development Branch'
-  | 'Magistracy'
-  | 'Magistracy Branch'
-  | 'T & D Branch'
-  | 'T &D'
-  | 'Nazarat'
-  | 'Nazarat Branch'
-  | 'nazarat Branch'
-  | 'Nazir Branch'
-  | 'CA, Establishment Section'
-  | 'Establishment Section'
-  | 'Accounts Branch'
-  | 'TN Branch'
-  | 'Confidential Branch'
-  | 'CA Branch'
-  | 'Revenue & Circle Office'
-  | 'Land Records & Lot Mandal'
-  | 'e-Governance & IT Cell'
-  | 'Grade IV & General Pool'
-  | 'Co-District Administration / Executive'
-  | (string & {});
+export const ADMINISTRATIVE_BRANCHES = [
+  'Revenue & DM Branch',
+  'Bakijai Branch',
+  'TN Branch',
+  'Development Branch',
+  'Census',
+  'Administration Branch',
+  'Public Grievance Cell',
+  'Women Cell',
+  'RKG Branch',
+  'Settlement Branch',
+  'Encroachment',
+  'Personnel Branch',
+  'Arunodoi',
+  'PRI/ULB/Panchayat Election; Municipal Board/GP Matters',
+  'Magistracy Branch (Cr PC Cases)',
+  'Assembly/ Loksabha Election matters',
+  'Tea Garden matters',
+  'Border Matter',
+  'Nazarat Branch',
+  'CA Branch',
+  'E-Office matters',
+  'FPD & CA Branch',
+  'Accounts Branch',
+  'CSR & ONGCL Matters',
+  'RTI Branch',
+  'T&D Branch',
+  'E-Dist Matter',
+] as const;
+
+export type Branch = (typeof ADMINISTRATIVE_BRANCHES)[number] | (string & {});
 
 export type UserRole = 'sdo_officer' | 'nazir_verifier' | 'employee';
 

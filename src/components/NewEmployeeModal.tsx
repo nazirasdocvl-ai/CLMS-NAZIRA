@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Employee, Branch, UserRole } from '../types';
+import { Employee, Branch, UserRole, ADMINISTRATIVE_BRANCHES } from '../types';
 import { X, UserPlus, Phone, Mail, Building, Briefcase } from 'lucide-react';
 
 interface NewEmployeeModalProps {
@@ -16,7 +16,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({
   const [name, setName] = useState('');
   const [employeeCode, setEmployeeCode] = useState(`CDC-NZR-0${Math.floor(12 + Math.random() * 88)}`);
   const [designation, setDesignation] = useState('Junior Assistant');
-  const [branch, setBranch] = useState<Branch>('Revenue & Circle Office');
+  const [branch, setBranch] = useState<Branch>('Revenue & DM Branch');
   const [mobile, setMobile] = useState('+91 94350 ');
   const [email, setEmail] = useState('');
   const [clQuota, setClQuota] = useState(12);
@@ -122,14 +122,11 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({
                 onChange={(e) => setBranch(e.target.value as Branch)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
               >
-                <option value="Revenue & Circle Office">RKG</option>
-                <option value="Nazir Branch">Nazarat</option>
-                <option value="Establishment Section">Establishment Section</option>
-                <option value="Development Branch">Development Branch</option>
-                <option value="Land Records & Lot Mandal">Settlement</option>
-                <option value="e-Governance & IT Cell">e-Governance & IT Cell</option>
-                <option value="Grade IV & General Pool">Grade IV & General Pool</option>
-                <option value="Co-District Commissioner / Executive">Co-District Commissioner / Executive</option>
+                {ADMINISTRATIVE_BRANCHES.map((branchName) => (
+                  <option key={branchName} value={branchName}>
+                    {branchName}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

@@ -10,12 +10,14 @@ import {
   SMSNotification,
   UserRole,
   SMSGatewayConfig,
+  ADMINISTRATIVE_BRANCHES,
 } from './types';
 import {
   INITIAL_EMPLOYEES,
   INITIAL_LEAVE_REQUESTS,
   INITIAL_SMS_NOTIFICATIONS,
   ASSAM_HOLIDAYS_2027,
+  normalizeBranch,
 } from './data/mockData';
 import { playSmsChime, createSmsPayload } from './utils/smsService';
 import { Header } from './components/Header';
@@ -75,8 +77,8 @@ export default function App() {
         list = INITIAL_EMPLOYEES;
       }
     }
-    // Clean slate: reset any pending leave counters since all pending requests are removed
-    return list.map((e) => ({ ...e, clPending: 0 }));
+    // Clean slate: reset any pending leave counters and normalize legacy branch names
+    return list.map((e) => ({ ...e, branch: normalizeBranch(e.branch), clPending: 0 }));
   });
 
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(() => {
@@ -84,8 +86,10 @@ export default function App() {
     if (!saved) return INITIAL_LEAVE_REQUESTS;
     try {
       const parsed: LeaveRequest[] = JSON.parse(saved);
-      // Ensure all old mock pending/sanctioned requests are removed
-      return parsed.filter((r) => !['req-001', 'req-002', 'req-003'].includes(r.id));
+      // Ensure all old mock pending/sanctioned requests are removed and normalize branch names
+      return parsed
+        .filter((r) => !['req-001', 'req-002', 'req-003'].includes(r.id))
+        .map((r) => ({ ...r, branch: normalizeBranch(r.branch) }));
     } catch {
       return INITIAL_LEAVE_REQUESTS;
     }
@@ -152,6 +156,7 @@ export default function App() {
     return 'employee';
   });
   const [activeTab, setActiveTab] = useState<'register' | 'employees' | 'sms-logs' | 'holidays'>('register');
+  const [showBranchesPanel, setShowBranchesPanel] = useState(false);
 
   // Modals
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
@@ -1022,7 +1027,7 @@ export default function App() {
               </p>
               <div className="text-xs font-semibold text-blue-950 mt-1 flex items-center gap-2">
                 <span className="inline-block w-2 h-2 rounded-full bg-blue-700"></span>
-                <span>Copyright reserved by: Co-District Administration</span>
+                <span>Copyright reserved by: Co-District Administration- E-Office Team</span>
               </div>
             </div>
 
@@ -1069,10 +1074,21 @@ export default function App() {
 
             <div className="space-y-0.5">
               <span className="text-slate-500 block">Administrative Wings</span>
-              <span className="text-2xl font-bold font-mono text-blue-900 tabular-nums">
-                7 Branches
-              </span>
-              <span className="text-[11px] text-slate-400 block">Nazarat, Magistracy, Land Records & more</span>
+              <button
+                type="button"
+                onClick={() => setShowBranchesPanel((prev) => !prev)}
+                className="text-2xl font-bold font-mono text-blue-900 tabular-nums hover:text-blue-700 transition-colors cursor-pointer text-left block"
+                title="Click to view all administrative wing branches"
+              >
+                {ADMINISTRATIVE_BRANCHES.length} Branches
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowBranchesPanel((prev) => !prev)}
+                className="text-[11px] text-blue-700 hover:underline font-medium block cursor-pointer"
+              >
+                {showBranchesPanel ? 'Hide branch list' : 'View all branches'}
+              </button>
             </div>
 
             <div className="space-y-0.5">
@@ -1091,6 +1107,38 @@ export default function App() {
               <span className="text-[11px] text-slate-400 block">Digital attendance & leave audit</span>
             </div>
           </div>
+
+          {showBranchesPanel && (
+            <div className="mt-4 pt-4 border-t border-slate-100">
+              <div className="flex items-center justify-between mb-2.5">
+                <h4 className="text-xs font-bold text-slate-800">
+                  Administrative Wings / Branches ({ADMINISTRATIVE_BRANCHES.length})
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setShowBranchesPanel(false)}
+                  className="text-[11px] text-slate-500 hover:text-slate-800 font-medium cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {ADMINISTRATIVE_BRANCHES.map((branchName, idx) => (
+                  <div
+                    key={branchName}
+                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800"
+                  >
+                    <span className="font-mono text-[10px] font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="font-medium truncate" title={branchName}>
+                      {branchName}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Tab View Switching */}
@@ -1366,16 +1414,10 @@ export default function App() {
       {/* Institutional Footer */}
       <footer className="no-print mt-auto border-t border-slate-200 bg-white py-4 px-4 sm:px-6 lg:px-8 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
-            <div className="flex items-center gap-2">
-              <Building className="w-4 h-4 text-slate-400" />
-              <span>
-                Office of the Co-District Administration, Nazira, District: Sivasagar, Assam
-              </span>
-            </div>
-            <span className="hidden sm:inline text-slate-300">|</span>
+          <div className="flex items-center gap-2">
+            <Building className="w-4 h-4 text-slate-400" />
             <span className="font-semibold text-slate-700">
-              Copyright reserved by: Co-District Administration
+              Copyright reserved by: Co-District Administration- E-Office Team
             </span>
           </div>
           <div className="flex items-center gap-4 text-[11px] text-slate-400 font-mono">

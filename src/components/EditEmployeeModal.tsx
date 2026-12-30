@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Employee, Branch, UserRole } from '../types';
+import { Employee, Branch, UserRole, ADMINISTRATIVE_BRANCHES } from '../types';
 import { X, Save, Trash2, Edit3, ShieldAlert } from 'lucide-react';
 
 interface EditEmployeeModalProps {
@@ -20,7 +20,7 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
   const [name, setName] = useState('');
   const [employeeCode, setEmployeeCode] = useState('');
   const [designation, setDesignation] = useState('');
-  const [branch, setBranch] = useState<Branch>('Revenue & Circle Office');
+  const [branch, setBranch] = useState<Branch>('Revenue & DM Branch');
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [clTotalQuota, setClTotalQuota] = useState(12);
@@ -167,20 +167,14 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
                 onChange={(e) => setBranch(e.target.value as Branch)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
               >
-                <option value="Establishment Section">Establishment Section</option>
-                <option value="Revenue & Circle Office">Settlement</option>
-                <option value="Nazir Branch">Nazarat Branch</option>
-                <option value="Development Branch">Development Branch</option>
-                <option value="Land Records & Lot Mandal">RKG</option>
-                <option value="Grade IV & General Pool">Grade IV & General Pool</option>
-                <option value="e-Governance & IT Cell">e-Governance & IT Cell</option>
-                <option value="Co-District Administration / Executive">Co-District Administration / Executive</option>
-                <option value="T & D Branch">T & D Branch</option>
-                <option value="Magistracy Branch">Magistracy Branch</option>
-                <option value="Administration Branch">Administration Branch</option>
-                <option value="CA Branch">Confidential Branch</option>
-                <option value="R & DM Branch">R & DM Branch</option>
-                <option value="Accounts Branch">Accounts Branch</option>
+                {!ADMINISTRATIVE_BRANCHES.includes(branch as (typeof ADMINISTRATIVE_BRANCHES)[number]) && (
+                  <option value={branch}>{branch}</option>
+                )}
+                {ADMINISTRATIVE_BRANCHES.map((branchName) => (
+                  <option key={branchName} value={branchName}>
+                    {branchName}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

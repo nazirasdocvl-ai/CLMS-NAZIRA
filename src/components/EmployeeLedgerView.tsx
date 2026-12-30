@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Employee, LeaveRequest } from '../types';
+import { Employee, LeaveRequest, ADMINISTRATIVE_BRANCHES } from '../types';
 import { Search, Plus, UserPlus, Phone, Mail, Calendar, FileText, ArrowUpRight, Send, Edit3, ShieldCheck, Lock } from 'lucide-react';
 
 interface EmployeeLedgerViewProps {
@@ -61,14 +61,11 @@ export const EmployeeLedgerView: React.FC<EmployeeLedgerViewProps> = ({
               className="text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white font-medium"
             >
               <option value="ALL">All Branches ({employees.length})</option>
-              <option value="Co-District Administration / Executive">Co-District Administration / Executive</option>
-              <option value="Revenue & Circle Office">Revenue & Circle Office</option>
-              <option value="Nazir Branch">Nazir Branch</option>
-              <option value="Establishment Section">Establishment Section</option>
-              <option value="Development Branch">Development Branch</option>
-              <option value="Land Records & Lot Mandal">Land Records & Lot Mandal</option>
-              <option value="e-Governance & IT Cell">e-Governance & IT Cell</option>
-              <option value="Grade IV & General Pool">Grade IV & General Pool</option>
+              {ADMINISTRATIVE_BRANCHES.map((branchName) => (
+                <option key={branchName} value={branchName}>
+                  {branchName}
+                </option>
+              ))}
             </select>
 
             {canEdit && onOpenNewEmployeeModal && (
